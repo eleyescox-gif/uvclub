@@ -80,7 +80,9 @@ export default async function DashboardPage() {
         options: {
           include: {
             _count: { select: { votes: true } },
-            candidate: true
+            candidate: {
+              select: { id: true, name: true, nameBn: true }
+            }
           }
         },
         _count: { select: { votes: true } }
@@ -92,7 +94,8 @@ export default async function DashboardPage() {
       take: 2
     }).catch(() => []),
     prisma.transaction.findMany({
-      where: { status: 'APPROVED' }
+      where: { status: 'APPROVED' },
+      select: { type: true, amount: true }
     }).catch(() => [])
   ]);
 

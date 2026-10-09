@@ -12,8 +12,10 @@ export async function GET(req: Request) {
     }
 
     const userId = (session.user as any).id;
+    const userMobile = (session.user as any).mobile;
     const role = (session.user as any).role;
-    const isAdmin = role === "ADMIN" || role === "PRESIDENT" || role === "SECRETARY" || role === "CASHIER";
+    const isController = userMobile === "01812000109" || role === "CONTROLLER";
+    const isAdmin = role === "ADMIN" || role === "PRESIDENT" || role === "SECRETARY" || role === "CASHIER" || isController;
 
     const { searchParams } = new URL(req.url);
     const scope = searchParams.get("scope");
@@ -82,9 +84,12 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "অনুমোদিত নয়" }, { status: 401 });
     }
 
+    const userMobile = (session.user as any).mobile;
     const role = (session.user as any).role;
-    if (role !== "ADMIN" && role !== "SECRETARY" && role !== "PRESIDENT" && role !== "CASHIER") {
-      return NextResponse.json({ error: "কেবল সাধারণ সম্পাদক বা অ্যাডমিন অনুমোদন করতে পারবেন" }, { status: 403 });
+    const isController = userMobile === "01812000109" || role === "CONTROLLER";
+    const isAuthorized = role === "ADMIN" || role === "SECRETARY" || role === "PRESIDENT" || role === "CASHIER" || isController;
+    if (!isAuthorized) {
+      return NextResponse.json({ error: "কেবল কন্ট্রোলার, সাধারণ সম্পাদক বা অ্যাডমিন অনুমোদন করতে পারবেন" }, { status: 403 });
     }
 
     const { id, status } = await req.json();

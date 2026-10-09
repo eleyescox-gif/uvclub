@@ -22,6 +22,13 @@ export default async function PendingMembersPage() {
   // Fetch users with activeStatus = false
   const pendingMembers = await prisma.user.findMany({
     where: { activeStatus: false, isDeleted: false },
+    select: {
+      id: true,
+      name: true,
+      mobile: true,
+      fatherName: true,
+      createdAt: true
+    },
     orderBy: { createdAt: 'asc' }
   });
 

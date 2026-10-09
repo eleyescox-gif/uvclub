@@ -25,7 +25,16 @@ export default async function ManageMembersPage() {
   const users = await prisma.user.findMany({
     where: { isDeleted: false },
     orderBy: { name: "asc" },
-    include: {
+    select: {
+      id: true,
+      name: true,
+      nameBn: true,
+      role: true,
+      mobile: true,
+      activeStatus: true,
+      balance: true,
+      joinDate: true,
+      createdAt: true,
       exitRequests: {
         where: { status: "PENDING" },
         take: 1

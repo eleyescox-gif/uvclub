@@ -63,19 +63,60 @@ export default async function ReportsPage({
   // 1. All Members List
   if (type === "member-list") {
     reportTitle = "সকল সদস্যের তালিকা";
-    reportData = await prisma.user.findMany({ where: { isDeleted: false }, orderBy: { createdAt: 'asc' } });
+    reportData = await prisma.user.findMany({
+      where: { isDeleted: false },
+      select: {
+        id: true,
+        name: true,
+        nameBn: true,
+        role: true,
+        mobile: true,
+        activeStatus: true,
+        balance: true,
+        createdAt: true
+      },
+      orderBy: { createdAt: 'asc' }
+    });
   } 
   
   // 2. Active Members List
   else if (type === "active-members") {
     reportTitle = "সক্রিয় সদস্য তালিকা";
-    reportData = await prisma.user.findMany({ where: { isDeleted: false, activeStatus: true }, orderBy: { createdAt: 'asc' } });
+    reportData = await prisma.user.findMany({
+      where: { isDeleted: false, activeStatus: true },
+      select: {
+        id: true,
+        name: true,
+        nameBn: true,
+        role: true,
+        mobile: true,
+        activeStatus: true,
+        balance: true,
+        createdAt: true
+      },
+      orderBy: { createdAt: 'asc' }
+    });
   } 
   
   // 3. Member Nominees List
   else if (type === "member-nominees") {
     reportTitle = "সদস্য ও নমিনি বিবরণী তালিকা";
-    reportData = await prisma.user.findMany({ where: { isDeleted: false }, orderBy: { createdAt: 'asc' } });
+    reportData = await prisma.user.findMany({
+      where: { isDeleted: false },
+      select: {
+        id: true,
+        name: true,
+        nameBn: true,
+        nomineeName: true,
+        nomineeRelation: true,
+        nomineeMobile: true,
+        nomineeNid: true,
+        nomineeDob: true,
+        nomineeAge: true,
+        nomineeRatio: true
+      },
+      orderBy: { createdAt: 'asc' }
+    });
   } 
   
   // 3. Due Subscriptions

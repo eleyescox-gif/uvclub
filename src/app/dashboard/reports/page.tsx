@@ -21,7 +21,8 @@ export default async function ReportsPage() {
 
   // 2. Financial Aggregates
   const transactions = await prisma.transaction.findMany({
-    where: { status: "APPROVED" }
+    where: { status: "APPROVED" },
+    select: { type: true, amount: true }
   });
 
   let totalDeposit = 0;

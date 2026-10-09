@@ -19,6 +19,15 @@ export default async function PrintMemberListPage() {
 
   const users = await prisma.user.findMany({
     where: { isDeleted: false },
+    select: {
+      id: true,
+      name: true,
+      nameBn: true,
+      role: true,
+      mobile: true,
+      balance: true,
+      createdAt: true
+    },
     orderBy: { createdAt: 'asc' }
   });
   const roleOrder: Record<string, number> = {

@@ -28,7 +28,8 @@ export default async function TrashPage() {
       deletedAt: {
         lt: thirtyDaysAgo
       }
-    }
+    },
+    select: { id: true }
   });
 
   for (const expUser of expiredUsers) {
@@ -38,6 +39,14 @@ export default async function TrashPage() {
   // Fetch remaining soft-deleted users
   const deletedUsers = await prisma.user.findMany({
     where: { isDeleted: true },
+    select: {
+      id: true,
+      name: true,
+      nameBn: true,
+      role: true,
+      mobile: true,
+      deletedAt: true
+    },
     orderBy: { deletedAt: "desc" }
   });
 

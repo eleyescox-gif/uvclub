@@ -30,6 +30,15 @@ export default async function MemberFinancePage() {
     }).catch(() => []),
     prisma.transaction.findMany({
       where: { userId },
+      select: {
+        id: true,
+        type: true,
+        amount: true,
+        date: true,
+        createdAt: true,
+        status: true,
+        note: true
+      },
       orderBy: { createdAt: 'desc' }
     }).catch(() => []),
     // Fetch PAID invoices to show payment history with correct month names

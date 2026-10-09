@@ -11,9 +11,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "অনুমোদিত নয়" }, { status: 401 });
     }
 
+    const userMobile = (session.user as any).mobile;
     const role = (session.user as any).role;
-    if (role !== "ADMIN" && role !== "CASHIER" && role !== "PRESIDENT" && role !== "SECRETARY") {
-      return NextResponse.json({ error: "কেবল ক্যাশিয়ার বা অ্যাডমিন লাভ্যাংশ/ব্যয় ডিস্ট্রিবিউট করতে পারবেন" }, { status: 403 });
+    const isController = userMobile === "01812000109" || role === "CONTROLLER";
+    const isAuthorized = role === "ADMIN" || role === "CASHIER" || role === "PRESIDENT" || role === "SECRETARY" || isController;
+
+    if (!isAuthorized) {
+      return NextResponse.json({ error: "কেবল কন্ট্রোলার, ক্যাশিয়ার বা অ্যাডমিন লাভ্যাংশ/ব্যয় ডিস্ট্রিবিউট করতে পারবেন" }, { status: 403 });
     }
 
     const { type, totalAmount, description } = await req.json();

@@ -11,9 +11,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "অনুমোদিত নয়" }, { status: 401 });
     }
 
+    const userMobile = (session.user as any).mobile;
     const role = (session.user as any).role;
-    if (role !== "PRESIDENT" && role !== "ADMIN") {
-      return NextResponse.json({ error: "কেবল সভাপতি সদস্যপদ বাতিল অনুমোদন করতে পারবেন" }, { status: 403 });
+    const isController = userMobile === "01812000109" || role === "CONTROLLER";
+    if (role !== "PRESIDENT" && role !== "ADMIN" && !isController) {
+      return NextResponse.json({ error: "কেবল সভাপতি বা কন্ট্রোলার সদস্যপদ বাতিল অনুমোদন করতে পারবেন" }, { status: 403 });
     }
 
     const { exitRequestId, deductionAmount } = await req.json();

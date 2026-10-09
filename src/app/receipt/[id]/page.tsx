@@ -44,6 +44,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   // Sequential member ID (001–020)
   const allMembers = await prisma.user.findMany({
     where: { activeStatus: true, isDeleted: false },
+    select: { id: true },
     orderBy: { createdAt: "asc" },
   });
   const memberIndex = allMembers.findIndex(m => m.id === transaction.userId);
@@ -53,6 +54,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   // All deposits → totals
   const allDeposits = await prisma.transaction.findMany({
     where: { userId: transaction.userId, type: "DEPOSIT" },
+    select: { id: true, amount: true },
     orderBy: { createdAt: "asc" },
   });
   const currentIdx = allDeposits.findIndex(t => t.id === transaction.id);
