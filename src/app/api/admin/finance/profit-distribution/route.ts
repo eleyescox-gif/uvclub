@@ -43,41 +43,48 @@ export async function POST(req: Request) {
 
     const activeCount = activeMembers.length;
     const perMemberShare = Math.round((amountNum / activeCount) * 100) / 100;
+    const approverId = (session.user as any).id || (session.user as any).mobile || "Admin";
 
-    // Perform atomic transaction updates
-    await prisma.$transaction(async (tx) => {
-      // 1. Create audit record in BankReconciliation
-      await tx.bankReconciliation.create({
-        data: {
-          transactionType: type,
-          amount: amountNum,
-          description: description || `${type} সমহারে ডিস্ট্রিবিউশন (${activeCount} জন সক্রিয় সদস্য)`
-        }
-      });
-
-      // 2. Loop active members and distribute equal share
-      for (const member of activeMembers) {
-        // Create transaction record for member
-        await tx.transaction.create({
+    // Perform atomic updates with 30s timeout
+    await prisma.$transaction(
+      async (tx) => {
+        // 1. Create audit record in BankReconciliation
+        await tx.bankReconciliation.create({
           data: {
-            userId: member.id,
-            type: txType,
-            amount: perMemberShare,
-            note: description || (isCredit ? "প্রজেক্ট লভ্যাংশ" : "অফিস পরিচালন ব্যয়"),
-            status: "APPROVED",
-            approvedBy: (session.user as any).id,
-            date: new Date()
+            transactionType: type,
+            amount: amountNum,
+            description: description || `${type} সমহারে ডিস্ট্রিবিউশন (${activeCount} জন সক্রিয় সদস্য)`
           }
         });
 
-        // Update member balance
-        const newBalance = isCredit ? member.balance + perMemberShare : Math.max(0, member.balance - perMemberShare);
-        await tx.user.update({
-          where: { id: member.id },
-          data: { balance: newBalance }
-        });
+        // 2. Loop active members and distribute equal share
+        for (const member of activeMembers) {
+          // Create transaction record for member
+          await tx.transaction.create({
+            data: {
+              userId: member.id,
+              type: txType,
+              amount: perMemberShare,
+              note: description || (isCredit ? "প্রজেক্ট লভ্যাংশ" : "অফিস পরিচালন ব্যয়"),
+              status: "APPROVED",
+              approvedBy: approverId,
+              date: new Date()
+            }
+          });
+
+          // Update member balance
+          const newBalance = isCredit ? member.balance + perMemberShare : Math.max(0, member.balance - perMemberShare);
+          await tx.user.update({
+            where: { id: member.id },
+            data: { balance: newBalance }
+          });
+        }
+      },
+      {
+        timeout: 30000, // 30 seconds to prevent timeout on serverless DB
+        maxWait: 10000
       }
-    });
+    );
 
     return NextResponse.json({
       success: true,
@@ -86,8 +93,10 @@ export async function POST(req: Request) {
       activeMembersCount: activeCount
     });
 
-  } catch (error) {
+  } catch (error: any) {
     console.error("POST /api/admin/finance/profit-distribution error:", error);
-    return NextResponse.json({ error: "লাভ্যাংশ/ব্যয় ডিস্ট্রিবিউট করতে ব্যর্থ হয়েছে" }, { status: 500 });
+    return NextResponse.json({ 
+      error: error?.message ? `লাভ্যাংশ/ব্যয় ডিস্ট্রিবিউশন ব্যর্থ: ${error.message}` : "লাভ্যাংশ/ব্যয় ডিস্ট্রিবিউট করতে ব্যর্থ হয়েছে" 
+    }, { status: 500 });
   }
 }
