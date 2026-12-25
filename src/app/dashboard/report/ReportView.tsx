@@ -284,6 +284,7 @@ export default function ReportView({ user, transactions, receiptTransactions }: 
             <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
               {transactions.map((tx) => {
                 const isCredit = tx.type === "DEPOSIT" || tx.type === "PROFIT_POSTING";
+                const isPenalty = tx.type === "PENALTY" || tx.type === "LATE_FEE";
                 const typeTitle = getTransactionTitle(tx);
 
                 return (
@@ -305,8 +306,8 @@ export default function ReportView({ user, transactions, receiptTransactions }: 
                       width: "44px",
                       height: "44px",
                       borderRadius: "0.85rem",
-                      backgroundColor: isCredit ? "rgba(16, 185, 129, 0.1)" : "rgba(239, 68, 68, 0.1)",
-                      color: isCredit ? "#10b981" : "#ef4444",
+                      backgroundColor: isCredit ? "rgba(16, 185, 129, 0.1)" : isPenalty ? "rgba(217, 119, 6, 0.1)" : "rgba(239, 68, 68, 0.1)",
+                      color: isCredit ? "#10b981" : isPenalty ? "#d97706" : "#ef4444",
                       display: "flex",
                       alignItems: "center",
                       justifyContent: "center",
@@ -338,10 +339,10 @@ export default function ReportView({ user, transactions, receiptTransactions }: 
                       <span style={{
                         fontSize: "1.05rem",
                         fontWeight: 900,
-                        color: isCredit ? "#15803d" : "#b91c1c",
+                        color: isCredit ? "#15803d" : isPenalty ? "#d97706" : "#b91c1c",
                         display: "block"
                       }}>
-                        {isCredit ? "+" : "-"} ৳ {toBn(tx.amount.toLocaleString("en-IN"))}
+                        {isCredit ? "+" : isPenalty ? "" : "-"} ৳ {toBn(tx.amount.toLocaleString("en-IN"))}
                       </span>
                       {tx.type === "DEPOSIT" && tx.status === "APPROVED" && (
                         <Link
@@ -633,15 +634,18 @@ export default function ReportView({ user, transactions, receiptTransactions }: 
               <tbody>
                 {transactions.map((t) => {
                   const isCredit = t.type === "DEPOSIT" || t.type === "PROFIT_POSTING";
+                  const isPenalty = t.type === "PENALTY" || t.type === "LATE_FEE";
                   return (
                     <tr key={t.id} style={{ borderBottom: "1px solid #f1f5f9" }}>
                       <td style={{ padding: "0.65rem" }}>{formatDateBn(t.date)}</td>
-                      <td style={{ padding: "0.65rem" }}>{t.type}</td>
+                      <td style={{ padding: "0.65rem" }}>
+                        {getTransactionTitle(t)}{isPenalty ? ` (জরিমানা: ৳ ${toBn(t.amount.toLocaleString("en-IN"))})` : ""}
+                      </td>
                       <td style={{ padding: "0.65rem", textAlign: "right", color: "#16a34a", fontWeight: isCredit ? 700 : 400 }}>
                         {isCredit ? toBn(t.amount.toLocaleString("en-IN")) : "-"}
                       </td>
-                      <td style={{ padding: "0.65rem", textAlign: "right", color: "#dc2626", fontWeight: !isCredit ? 700 : 400 }}>
-                        {!isCredit ? toBn(t.amount.toLocaleString("en-IN")) : "-"}
+                      <td style={{ padding: "0.65rem", textAlign: "right", color: "#dc2626", fontWeight: (!isCredit && !isPenalty) ? 700 : 400 }}>
+                        {(!isCredit && !isPenalty) ? toBn(t.amount.toLocaleString("en-IN")) : "-"}
                       </td>
                     </tr>
                   );

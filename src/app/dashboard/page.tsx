@@ -153,10 +153,12 @@ export default async function DashboardPage() {
     if (t.type === 'DEPOSIT' || t.type === 'PROFIT_POSTING') {
       clubBalance += t.amount;
       totalIncome += t.amount;
-    } else if (t.type === 'WITHDRAWAL' || t.type === 'LOSS_POSTING' || t.type === 'PENALTY') {
+    } else if (t.type === 'WITHDRAWAL' || t.type === 'LOSS_POSTING') {
       clubBalance -= t.amount;
       totalExpense += t.amount;
     }
+    // PENALTY is club capital distributed equally to active members as PROFIT_POSTING,
+    // so it must not be subtracted as an expense or double-counted here.
   });
 
   const netSurplus = totalIncome - totalExpense;
@@ -636,6 +638,7 @@ export default async function DashboardPage() {
                 user.transactions.map((tx: any) => {
                   const txName = getTransactionTitle(tx);
                   const isInc = tx.type === 'DEPOSIT' || tx.type === 'PROFIT_POSTING';
+                  const isPen = tx.type === 'PENALTY' || tx.type === 'LATE_FEE';
                   return (
                     <div key={tx.id} className={styles.recentItem}>
                       <div className={styles.recentIconWrapper} data-type={tx.type}>
@@ -645,8 +648,8 @@ export default async function DashboardPage() {
                         <h4>{txName}</h4>
                         <p>তারিখ: {new Date(tx.date).toLocaleDateString('bn-BD')}</p>
                       </div>
-                      <span style={{ fontSize: '0.875rem', fontWeight: 700, color: isInc ? '#059669' : '#dc2626' }}>
-                        {isInc ? '+' : '-'} ৳{tx.amount}
+                      <span style={{ fontSize: '0.875rem', fontWeight: 700, color: isInc ? '#059669' : isPen ? '#d97706' : '#dc2626' }}>
+                        {isInc ? '+' : isPen ? '' : '-'} ৳{tx.amount}
                       </span>
                     </div>
                   );

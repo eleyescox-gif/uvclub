@@ -94,9 +94,10 @@ export default function UnifiedFinanceView({
     let runningTotal = 0;
     const list = approved.map(t => {
       const isCredit = t.type === "DEPOSIT" || t.type === "PROFIT_POSTING";
+      const isPenalty = t.type === "PENALTY" || t.type === "LATE_FEE";
       if (isCredit) {
         runningTotal += t.amount;
-      } else {
+      } else if (!isPenalty) {
         runningTotal -= t.amount;
       }
 
@@ -127,6 +128,7 @@ export default function UnifiedFinanceView({
         desc,
         monthNameBn,
         isCredit,
+        isPenalty,
         runningTotal
       };
     });
@@ -384,15 +386,15 @@ export default function UnifiedFinanceView({
                     width: "40px",
                     height: "40px",
                     borderRadius: "50%",
-                    backgroundColor: tx.isCredit ? "#ecfdf5" : "#fef2f2",
-                    border: `1px solid ${tx.isCredit ? "#a7f3d0" : "#fecdd3"}`,
-                    color: tx.isCredit ? "#059669" : "#dc2626",
+                    backgroundColor: tx.isCredit ? "#ecfdf5" : tx.isPenalty ? "#fffbeb" : "#fef2f2",
+                    border: `1px solid ${tx.isCredit ? "#a7f3d0" : tx.isPenalty ? "#fde68a" : "#fecdd3"}`,
+                    color: tx.isCredit ? "#059669" : tx.isPenalty ? "#d97706" : "#dc2626",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     flexShrink: 0
                   }}>
-                    {tx.isCredit ? <ArrowDownLeft size={20} /> : <ArrowUpRight size={20} />}
+                    {tx.isCredit ? <ArrowDownLeft size={20} /> : tx.isPenalty ? <Receipt size={18} /> : <ArrowUpRight size={20} />}
                   </div>
 
                   {/* Middle: Transaction Description, Receipt No, Date */}
@@ -409,8 +411,8 @@ export default function UnifiedFinanceView({
 
                   {/* Right: Transaction Amount & Balance */}
                   <div style={{ textAlign: "right", flexShrink: 0 }}>
-                    <span style={{ fontSize: "0.9375rem", fontWeight: 700, color: tx.isCredit ? "#059669" : "#dc2626", display: "block" }}>
-                      {tx.isCredit ? "+" : "-"} ৳ {tx.amount.toLocaleString("en-IN")}
+                    <span style={{ fontSize: "0.9375rem", fontWeight: 700, color: tx.isCredit ? "#059669" : tx.isPenalty ? "#d97706" : "#dc2626", display: "block" }}>
+                      {tx.isCredit ? "+" : tx.isPenalty ? "" : "-"} ৳ {tx.amount.toLocaleString("en-IN")}
                     </span>
                     <span style={{ fontSize: "0.72rem", color: "#64748b", fontWeight: 400, marginTop: "2px", display: "block" }}>
                       ব্যালেন্স: ৳ {tx.runningTotal.toLocaleString("en-IN")}
@@ -442,7 +444,7 @@ export default function UnifiedFinanceView({
                 <td style={{ padding: "6px" }}>{tx.formattedDate}</td>
                 <td style={{ padding: "6px" }}>{tx.desc} ({tx.receiptNo})</td>
                 <td style={{ padding: "6px" }}>{tx.monthNameBn}</td>
-                <td style={{ padding: "6px", fontWeight: "bold" }}>{tx.isCredit ? "+" : "-"}৳ {tx.amount.toLocaleString("en-IN")}</td>
+                <td style={{ padding: "6px", fontWeight: "bold" }}>{tx.isCredit ? "+" : tx.isPenalty ? "(জরিমানা) " : "-"}৳ {tx.amount.toLocaleString("en-IN")}</td>
                 <td style={{ padding: "6px", fontWeight: "bold" }}>৳ {tx.runningTotal.toLocaleString("en-IN")}</td>
               </tr>
             ))}
@@ -450,7 +452,7 @@ export default function UnifiedFinanceView({
           <tfoot>
             <tr style={{ borderTop: "2px solid #000", borderBottom: "2px solid #000", fontWeight: "bold", backgroundColor: "#f8fafc" }}>
               <td colSpan={3} style={{ padding: "8px 6px", textAlign: "right", fontWeight: 800 }}>সর্বমোট হিসাব (Total Sum):</td>
-              <td style={{ padding: "8px 6px", fontWeight: 800 }}>৳ {toBn(processedTransactions.reduce((acc, curr) => acc + (curr.isCredit ? curr.amount : -curr.amount), 0).toLocaleString("en-IN"))}</td>
+              <td style={{ padding: "8px 6px", fontWeight: 800 }}>৳ {toBn(processedTransactions.reduce((acc, curr) => acc + (curr.isCredit ? curr.amount : curr.isPenalty ? 0 : -curr.amount), 0).toLocaleString("en-IN"))}</td>
               <td style={{ padding: "8px 6px", fontWeight: 800, color: "#059669" }}>৳ {toBn((processedTransactions.length > 0 ? processedTransactions[0].runningTotal : 0).toLocaleString("en-IN"))}</td>
             </tr>
           </tfoot>

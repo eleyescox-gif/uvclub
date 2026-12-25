@@ -118,8 +118,8 @@ export default async function ReportsPage() {
             <span style={{ fontWeight: 600, color: 'var(--warning)' }}>- ৳ {totalWithdrawal.toLocaleString('en-IN')}</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '0.75rem 0', borderBottom: '1px dashed var(--border)' }}>
-            <span style={{ color: '#4b5563' }}>মোট এক্সিট পেনাল্টি (ক্লাবের আয়)</span>
-            <span style={{ fontWeight: 600, color: 'var(--primary)' }}>+ ৳ {totalPenaltyCollected.toLocaleString('en-IN')}</span>
+            <span style={{ color: '#4b5563' }}>মোট জরিমানা আদায় (মূলধন হিসেবে সমহারে বন্টিত)</span>
+            <span style={{ fontWeight: 600, color: 'var(--primary)' }}>৳ {totalPenaltyCollected.toLocaleString('en-IN')}</span>
           </div>
         </div>
       </div>

@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import {
+  distributePenaltyAsCapital,
+  PENALTY_DISTRIBUTION_NOTE_MARKER,
+} from "@/lib/penaltyDistribution";
 
 // POST /api/admin/exit-requests/approve
 export async function POST(req: Request) {
@@ -77,63 +81,44 @@ export async function POST(req: Request) {
     const diffYears = diffTime / (1000 * 60 * 60 * 24 * 365.25);
     const isWithin5Years = diffYears <= 5.0;
 
-    await prisma.$transaction(async (tx) => {
-      // If deducted within 5 years, distribute deduction amount equally to all other active members
-      if (deductionNum > 0 && isWithin5Years) {
-        const otherActiveMembers = await tx.user.findMany({
-          where: {
-            activeStatus: true,
-            isDeleted: false,
-            id: { not: targetUser.id }
-          },
-          select: { id: true, balance: true }
+    const approverId = (session.user as any).id || (session.user as any).mobile || "Admin";
+
+    await prisma.$transaction(
+      async (tx) => {
+        // If deducted within 5 years, distribute deduction amount equally to all other active members as club capital
+        if (deductionNum > 0 && isWithin5Years) {
+          await distributePenaltyAsCapital(tx, {
+            amount: deductionNum,
+            note: `সদস্যপদ বাতিল ${PENALTY_DISTRIBUTION_NOTE_MARKER}`,
+            approvedBy: approverId,
+            excludeUserId: targetUser.id,
+          });
+        }
+
+        // Update target user's balance to net refund amount & deactivate user
+        await tx.user.update({
+          where: { id: targetUser.id },
+          data: {
+            balance: netRefundAmount,
+            activeStatus: false,
+            isDeleted: true,
+            deletedAt: new Date()
+          }
         });
 
-        if (otherActiveMembers.length > 0) {
-          const perActiveMemberShare = Math.round((deductionNum / otherActiveMembers.length) * 100) / 100;
-
-          for (const member of otherActiveMembers) {
-            await tx.transaction.create({
-              data: {
-                userId: member.id,
-                type: "PROFIT_POSTING",
-                amount: perActiveMemberShare,
-                status: "APPROVED",
-                approvedBy: (session.user as any).id,
-                date: new Date()
-              }
-            });
-
-            await tx.user.update({
-              where: { id: member.id },
-              data: { balance: member.balance + perActiveMemberShare }
-            });
+        // Update ExitRequest status
+        await tx.exitRequest.update({
+          where: { id: exitRequestId },
+          data: {
+            status: "APPROVED",
+            deductionAmount: deductionNum,
+            refundAmount: netRefundAmount,
+            approvedBy: approverId
           }
-        }
-      }
-
-      // Update target user's balance to net refund amount & deactivate user
-      await tx.user.update({
-        where: { id: targetUser.id },
-        data: {
-          balance: netRefundAmount,
-          activeStatus: false,
-          isDeleted: true,
-          deletedAt: new Date()
-        }
-      });
-
-      // Update ExitRequest status
-      await tx.exitRequest.update({
-        where: { id: exitRequestId },
-        data: {
-          status: "APPROVED",
-          deductionAmount: deductionNum,
-          refundAmount: netRefundAmount,
-          approvedBy: (session.user as any).id
-        }
-      });
-    });
+        });
+      },
+      { timeout: 30000, maxWait: 10000 }
+    );
 
     return NextResponse.json({
       success: true,

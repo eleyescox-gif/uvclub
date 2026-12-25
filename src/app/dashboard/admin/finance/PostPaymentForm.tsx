@@ -134,9 +134,13 @@ export default function PostPaymentForm({
       const receiptNo = result.transactionId
         ? `UVC-${result.transactionId.substring(0, 8).toUpperCase()}`
         : "";
+      const dist = result.penaltyDistributed;
+      const penaltyNote = dist
+        ? ` জরিমানা ৳${dist.total} সকল ${dist.activeCount} জন সক্রিয় সদস্যের মাঝে সমহারে (প্রায় ৳${dist.perMemberShare}/সদস্য) মূলধন হিসাবে বন্টন করা হয়েছে।`
+        : "";
       setMessage({
         type: "success",
-        text: "পেমেন্ট পোস্টিং সম্পন্ন হয়েছে এবং সদস্যের মোবাইলে রসিদ সহ অটোমেটিক এসএমএস পাঠানো হয়েছে।",
+        text: `পেমেন্ট পোস্টিং সম্পন্ন হয়েছে এবং সদস্যের মোবাইলে রসিদ সহ অটোমেটিক এসএমএস পাঠানো হয়েছে।${penaltyNote}`,
         transactionId: result.transactionId,
         memberName: selectedName,
         memberMobile: selectedMobile,
@@ -328,7 +332,7 @@ ${receiptLink}
         <div className={styles.formGroup}>
           <label className={styles.label}>জরিমানা / Late Fee (যদি থাকে)</label>
           <input type="number" name="lateFee" defaultValue="0" className={styles.input} min="0" />
-          <p style={{ fontSize: "0.75rem", color: "#6b7280", marginTop: "0.25rem" }}>১ মাস বিলম্ব হলে ৫০ টাকা জরিমানা</p>
+          <p style={{ fontSize: "0.75rem", color: "#6b7280", marginTop: "0.25rem" }}>১ মাস বিলম্ব হলে ৫০ টাকা জরিমানা (সকল সক্রিয় সদস্যের মাঝে মূলধন হিসেবে সমহারে বন্টিত হবে)</p>
         </div>
 
         <button

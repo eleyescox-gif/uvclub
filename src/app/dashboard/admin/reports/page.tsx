@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import ReportSelector from "./ReportSelector";
 import ReportRequestsManager from "./ReportRequestsManager";
 import { getClubInfo } from "@/lib/clubInfo";
+import { PENALTY_DISTRIBUTION_NOTE_MARKER } from "@/lib/penaltyDistribution";
 
 export default async function ReportsPage({ 
   searchParams 
@@ -245,7 +246,14 @@ export default async function ReportsPage({
         _sum: { deductionAmount: true }
       }).catch(() => ({ _sum: { deductionAmount: 0 } })),
       prisma.transaction.aggregate({
-        where: { type: "PROFIT_POSTING", status: "APPROVED" },
+        where: {
+          type: "PROFIT_POSTING",
+          status: "APPROVED",
+          OR: [
+            { note: null },
+            { NOT: { note: { contains: PENALTY_DISTRIBUTION_NOTE_MARKER } } }
+          ]
+        },
         _sum: { amount: true }
       }).catch(() => ({ _sum: { amount: 0 } })),
       prisma.transaction.aggregate({
@@ -255,7 +263,8 @@ export default async function ReportsPage({
       prisma.bankReconciliation.findMany().catch(() => [])
     ]);
 
-    const totalSubscriptions = (totalSubPaid._sum.amount || 0) + (totalSubPaid._sum.lateFee || 0);
+    const totalSubscriptions = totalSubPaid._sum.amount || 0;
+    const penaltyCapitalIncome = totalSubPaid._sum.lateFee || 0;
     const exitBonusIncome = approvedExitDeductions._sum.deductionAmount || 0;
     const projectProfits = profitPostings._sum.amount || 0;
     
@@ -271,12 +280,13 @@ export default async function ReportsPage({
       else if (r.transactionType === "OTHER_EXPENSE") operationalExpenses += r.amount;
     });
 
-    const totalGrossIncome = totalSubscriptions + exitBonusIncome + projectProfits + bankInterest + otherIncome;
+    const totalGrossIncome = totalSubscriptions + penaltyCapitalIncome + exitBonusIncome + projectProfits + bankInterest + otherIncome;
     const totalGrossExpense = bankCharge + operationalExpenses;
     const netSurplus = totalGrossIncome - totalGrossExpense;
 
     reportData = {
       totalSubscriptions,
+      penaltyCapitalIncome,
       exitBonusIncome,
       projectProfits,
       bankInterest,
@@ -525,6 +535,7 @@ export default async function ReportsPage({
         {type === "club-financial-statement" && reportData && (() => {
           const activeIncomes: { name: string; amount: number }[] = [];
           if (reportData.totalSubscriptions > 0) activeIncomes.push({ name: "সদস্যদের জমাকৃত মোট চাঁদা", amount: reportData.totalSubscriptions });
+          if (reportData.penaltyCapitalIncome > 0) activeIncomes.push({ name: "জরিমানা / বিলম্ব ফি (মূলধন হিসেবে সমহারে বন্টিত)", amount: reportData.penaltyCapitalIncome });
           if (reportData.exitBonusIncome > 0) activeIncomes.push({ name: "পদত্যাগকৃত সদস্যের কর্তন ফি আয়", amount: reportData.exitBonusIncome });
           if (reportData.projectProfits > 0) activeIncomes.push({ name: "প্রজেক্টসমূহের অর্জিত মোট লভ্যাংশ", amount: reportData.projectProfits });
           if (reportData.bankInterest > 0) activeIncomes.push({ name: "ব্যাংক মুনাফা ও ইন্টারেস্ট", amount: reportData.bankInterest });
@@ -826,9 +837,10 @@ export default async function ReportsPage({
                       let runningBalance = ledgerOpeningBalance;
                       return ledgerTransactions.map((tx) => {
                         const isCredit = tx.type === 'DEPOSIT' || tx.type === 'PROFIT_POSTING';
+                        const isPenalty = tx.type === 'PENALTY' || tx.type === 'LATE_FEE';
                         if (isCredit) {
                           runningBalance += tx.amount;
-                        } else {
+                        } else if (!isPenalty) {
                           runningBalance -= tx.amount;
                         }
 
@@ -838,13 +850,13 @@ export default async function ReportsPage({
                               {new Date(tx.date).toLocaleDateString('bn-BD')}
                             </td>
                             <td style={{ border: '1px solid #cbd5e1', padding: '0.6rem 0.5rem', textAlign: 'left' }}>
-                              {getTxNameBn(tx.type)}
+                              {tx.note?.trim() || getTxNameBn(tx.type)}{isPenalty ? ` (৳ ${tx.amount.toLocaleString('en-IN')})` : ''}
                             </td>
                             <td style={{ border: '1px solid #cbd5e1', padding: '0.6rem 0.5rem', textAlign: 'right', color: isCredit ? '#15803d' : '#64748b' }}>
                               {isCredit ? `${tx.amount.toLocaleString('en-IN')} ৳` : '-'}
                             </td>
-                            <td style={{ border: '1px solid #cbd5e1', padding: '0.6rem 0.5rem', textAlign: 'right', color: !isCredit ? '#b91c1c' : '#64748b' }}>
-                              {!isCredit ? `${tx.amount.toLocaleString('en-IN')} ৳` : '-'}
+                            <td style={{ border: '1px solid #cbd5e1', padding: '0.6rem 0.5rem', textAlign: 'right', color: (!isCredit && !isPenalty) ? '#b91c1c' : '#64748b' }}>
+                              {(!isCredit && !isPenalty) ? `${tx.amount.toLocaleString('en-IN')} ৳` : '-'}
                             </td>
                             <td style={{ border: '1px solid #cbd5e1', padding: '0.6rem 0.5rem', textAlign: 'right', fontWeight: 700 }}>
                               {runningBalance.toLocaleString('en-IN')} ৳
