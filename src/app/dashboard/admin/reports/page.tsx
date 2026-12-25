@@ -266,22 +266,31 @@ export default async function ReportsPage({
     const totalSubscriptions = totalSubPaid._sum.amount || 0;
     const penaltyCapitalIncome = totalSubPaid._sum.lateFee || 0;
     const exitBonusIncome = approvedExitDeductions._sum.deductionAmount || 0;
-    const projectProfits = profitPostings._sum.amount || 0;
-    
+    const totalProfitTxs = profitPostings._sum.amount || 0;
+    const totalLossTxs = lossPostings._sum.amount || 0;
+
+    // BankReconciliation is an audit log of distributions that are ALSO written to
+    // Transaction (PROFIT_POSTING / LOSS_POSTING). Derive sub-breakdowns from it
+    // without adding them on top of Transaction totals to avoid double-counting.
     let bankInterest = 0;
     let bankCharge = 0;
-    let operationalExpenses = lossPostings._sum.amount || 0;
     let otherIncome = 0;
 
     reconLogs.forEach(r => {
       if (r.transactionType === "BANK_INTEREST") bankInterest += r.amount;
       else if (r.transactionType === "BANK_CHARGE") bankCharge += r.amount;
       else if (r.transactionType === "OTHER_INCOME") otherIncome += r.amount;
-      else if (r.transactionType === "OTHER_EXPENSE") operationalExpenses += r.amount;
     });
 
-    const totalGrossIncome = totalSubscriptions + penaltyCapitalIncome + exitBonusIncome + projectProfits + bankInterest + otherIncome;
-    const totalGrossExpense = bankCharge + operationalExpenses;
+    const cappedBankInterest = Math.min(bankInterest, totalProfitTxs);
+    const cappedOtherIncome = Math.min(otherIncome, Math.max(0, totalProfitTxs - cappedBankInterest));
+    const projectProfits = Math.max(0, totalProfitTxs - cappedBankInterest - cappedOtherIncome);
+
+    const cappedBankCharge = Math.min(bankCharge, totalLossTxs);
+    const operationalExpenses = Math.max(0, totalLossTxs - cappedBankCharge);
+
+    const totalGrossIncome = totalSubscriptions + penaltyCapitalIncome + exitBonusIncome + projectProfits + cappedBankInterest + cappedOtherIncome;
+    const totalGrossExpense = cappedBankCharge + operationalExpenses;
     const netSurplus = totalGrossIncome - totalGrossExpense;
 
     reportData = {
@@ -289,10 +298,10 @@ export default async function ReportsPage({
       penaltyCapitalIncome,
       exitBonusIncome,
       projectProfits,
-      bankInterest,
-      otherIncome,
+      bankInterest: cappedBankInterest,
+      otherIncome: cappedOtherIncome,
       totalGrossIncome,
-      bankCharge,
+      bankCharge: cappedBankCharge,
       operationalExpenses,
       totalGrossExpense,
       netSurplus
