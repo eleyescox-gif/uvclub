@@ -9,12 +9,62 @@ import WhatsAppButton from "./WhatsAppButton";
 export default async function ReceiptPage({ params }: { params: Promise<{ id: string }> }) {
   const resolvedParams = await params;
 
-  const transaction = await prisma.transaction.findUnique({
+  const rawTransaction = await prisma.transaction.findUnique({
     where: { id: resolvedParams.id },
-    include: { user: true },
+    include: {
+      user: {
+        select: { id: true, name: true, nameBn: true, mobile: true },
+      },
+    },
   });
 
-  if (!transaction) notFound();
+  if (!rawTransaction) notFound();
+
+  // If someone opens a PENALTY transaction receipt directly, pair it with its matching DEPOSIT
+  // created within 2 minutes so the receipt shows full deposit + penalty + installment summary.
+  let transaction = rawTransaction;
+  let penaltyAmount = rawTransaction.type === "PENALTY" || rawTransaction.type === "LATE_FEE"
+    ? rawTransaction.amount
+    : 0;
+
+  const twoMinBefore = new Date(rawTransaction.createdAt.getTime() - 120000);
+  const twoMinAfter = new Date(rawTransaction.createdAt.getTime() + 120000);
+
+  if (rawTransaction.type === "PENALTY" || rawTransaction.type === "LATE_FEE") {
+    const pairedDeposit = await prisma.transaction.findFirst({
+      where: {
+        userId: rawTransaction.userId,
+        type: "DEPOSIT",
+        createdAt: { gte: twoMinBefore, lte: twoMinAfter },
+      },
+      include: {
+        user: {
+          select: { id: true, name: true, nameBn: true, mobile: true },
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    if (pairedDeposit) {
+      transaction = pairedDeposit;
+    }
+  } else if (rawTransaction.type === "DEPOSIT") {
+    const pairedPenalty = await prisma.transaction.findFirst({
+      where: {
+        userId: rawTransaction.userId,
+        type: { in: ["PENALTY", "LATE_FEE"] },
+        createdAt: { gte: twoMinBefore, lte: twoMinAfter },
+      },
+      select: { amount: true },
+      orderBy: { createdAt: "desc" },
+    });
+    if (pairedPenalty) {
+      penaltyAmount = pairedPenalty.amount;
+    }
+  }
+
+  const receiptTotalAmount = transaction.type === "DEPOSIT"
+    ? transaction.amount + penaltyAmount
+    : transaction.amount;
 
   // Check 1 month (30 days) receipt validity rule
   const createdDate = new Date(transaction.createdAt);
@@ -58,8 +108,10 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
     orderBy: { createdAt: "asc" },
   });
   const currentIdx = allDeposits.findIndex(t => t.id === transaction.id);
-  const totalPaid    = allDeposits.slice(0, currentIdx + 1).reduce((s, t) => s + t.amount, 0);
-  const totalInstall = currentIdx + 1;
+  const totalPaid    = currentIdx !== -1
+    ? allDeposits.slice(0, currentIdx + 1).reduce((s, t) => s + t.amount, 0)
+    : allDeposits.reduce((s, t) => s + t.amount, 0);
+  const totalInstall = currentIdx !== -1 ? currentIdx + 1 : allDeposits.length;
 
   const receiptNo  = `UVC-${transaction.id.substring(0, 8).toUpperCase()}`;
   const memberName = transaction.user.nameBn || transaction.user.name;
@@ -167,20 +219,20 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             <tbody>
               <tr>
                 <td className={styles.tdC}><strong>জমা</strong></td>
-                <td className={styles.tdC}>{toBengaliNumber(transaction.amount)}/-</td>
+                <td className={styles.tdC}>{toBengaliNumber(transaction.type === "DEPOSIT" ? transaction.amount : 0)}/-</td>
                 <td className={styles.tdC} style={{ width: "26%" }}>মোট কিস্তি:</td>
                 <td className={styles.tdC} style={{ width: "22%" }}><strong>{toBengaliNumber(totalInstall)}</strong></td>
               </tr>
               <tr>
                 <td className={styles.tdC}><strong>জরিমানা</strong></td>
-                <td className={styles.tdC}>০</td>
+                <td className={styles.tdC}>{toBengaliNumber(penaltyAmount)}{penaltyAmount > 0 ? "/-" : ""}</td>
                 <td className={styles.tdC}>সর্বমোট জমা:</td>
                 <td className={styles.tdC}><strong>{toBengaliNumber(totalPaid)}/-</strong></td>
               </tr>
               <tr>
                 <td className={styles.tdC}><strong>কথায়</strong></td>
                 <td className={styles.tdL} colSpan={3}>
-                  {convertToWords(transaction.amount)} টাকা মাত্র।
+                  {convertToWords(receiptTotalAmount)} টাকা মাত্র।
                 </td>
               </tr>
             </tbody>

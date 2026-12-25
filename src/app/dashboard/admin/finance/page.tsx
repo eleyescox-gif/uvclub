@@ -37,26 +37,51 @@ export default async function AdminFinancePage() {
     orderBy: { createdAt: 'desc' }
   });
 
-  // Fetch recent transactions
-  const recentTransactions = await prisma.transaction.findMany({
-    take: 10,
-    orderBy: { createdAt: "desc" },
-    include: {
-      user: {
-        select: { name: true, mobile: true, nameBn: true },
+  // Fetch recent DEPOSIT transactions only (so PENALTY / PROFIT_POSTING rows don't mask deposits)
+  const [recentTransactions, recentPenalties] = await Promise.all([
+    prisma.transaction.findMany({
+      where: { type: "DEPOSIT" },
+      take: 10,
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        userId: true,
+        amount: true,
+        type: true,
+        createdAt: true,
+        user: {
+          select: { name: true, mobile: true, nameBn: true },
+        },
       },
-    },
-  });
+    }),
+    prisma.transaction.findMany({
+      where: { type: { in: ["PENALTY", "LATE_FEE"] } },
+      take: 30,
+      orderBy: { createdAt: "desc" },
+      select: {
+        userId: true,
+        amount: true,
+        createdAt: true,
+      },
+    }),
+  ]);
 
-  const txData = recentTransactions.map(tx => ({
-    id: tx.id,
-    userName: tx.user.nameBn || tx.user.name,
-    userMobile: tx.user.mobile,
-    amount: tx.amount,
-    type: tx.type,
-    createdAt: tx.createdAt.toISOString(),
-    receiptNo: `UVC-${tx.id.substring(0, 8).toUpperCase()}`,
-  }));
+  const txData = recentTransactions.map(tx => {
+    const txTime = tx.createdAt.getTime();
+    const matchedPenalty = recentPenalties.find(
+      p => p.userId === tx.userId && Math.abs(p.createdAt.getTime() - txTime) < 120000
+    );
+    return {
+      id: tx.id,
+      userName: tx.user.nameBn || tx.user.name,
+      userMobile: tx.user.mobile,
+      amount: tx.amount,
+      lateFee: matchedPenalty?.amount || 0,
+      type: tx.type,
+      createdAt: tx.createdAt.toISOString(),
+      receiptNo: `UVC-${tx.id.substring(0, 8).toUpperCase()}`,
+    };
+  });
 
   return (
     <div className={styles.container}>

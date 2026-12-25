@@ -28,8 +28,18 @@ export async function postPayment(formData: FormData) {
   const year = parseInt(formData.get("year") as string);
   const lateFee = parseFloat(formData.get("lateFee") as string) || 0;
   
-  if (!userId || !amount || !month || !year) {
+  if (!userId || isNaN(amount) || amount <= 0 || !month || !year) {
     return { error: "Missing required fields" };
+  }
+
+  if (lateFee < 0) {
+    return { error: "জরিমানার পরিমাণ ঋণাত্মক হতে পারবে না।" };
+  }
+
+  if (lateFee > 0 && amount < 1000) {
+    return {
+      error: "শুধু জরিমানা পোস্টিং দেওয়া যাবে না। অনুগ্রহ করে মাসিক চাঁদা (ন্যূনতম ৳১,০০০) এর সাথে জরিমানা একসাথে পোস্টিং দিন।",
+    };
   }
 
   // Prevent duplicate payment for same member in the same month and year

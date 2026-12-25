@@ -9,6 +9,7 @@ interface Transaction {
   userName: string;
   userMobile: string;
   amount: number;
+  lateFee?: number;
   type: string;
   createdAt: string;
   receiptNo: string;
@@ -23,7 +24,10 @@ export default function RecentTransactionsList({ transactions }: { transactions:
     const date = new Date(tx.createdAt).toLocaleDateString("bn-BD", {
       year: "numeric", month: "long", day: "numeric",
     });
-    const typeLabel = tx.type === "DEPOSIT" ? "মাসিক চাঁদা" : tx.type;
+    const typeLabel = tx.type === "DEPOSIT" ? "মাসিক চাঁদা" : tx.type === "PENALTY" ? "বিলম্ব ফি (জরিমানা)" : tx.type;
+    const lateFeeLine = tx.lateFee && tx.lateFee > 0
+      ? `\n• জরিমানা: *৳ ${tx.lateFee.toLocaleString()} টাকা*\n• সর্বমোট পরিশোধ: *৳ ${(tx.amount + tx.lateFee).toLocaleString()} টাকা*`
+      : "";
 
     const text =
 `আসসালামু আলাইকুম, *${tx.userName}* ভাই/আপু। 😊
@@ -32,7 +36,7 @@ United Vision Club-এ আপনার পেমেন্ট সফলভাব�
 *📋 রশিদের বিবরণ:*
 • রশিদ নং: *${tx.receiptNo}*
 • পেমেন্টের ধরন: ${typeLabel}
-• পরিমাণ: *৳ ${tx.amount.toLocaleString()} টাকা*
+• চাঁদার পরিমাণ: *৳ ${tx.amount.toLocaleString()} টাকা*${lateFeeLine}
 • তারিখ: ${date}
 
 🔗 *আপনার মানি রিসিট দেখুন:*
@@ -73,10 +77,17 @@ ${receiptLink}
               </div>
 
               {/* Amount + Buttons */}
-              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0 }}>
-                <span style={{ fontWeight: 700, color: "var(--success)", fontSize: "0.95rem" }}>
-                  + ৳ {tx.amount.toLocaleString()}
-                </span>
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexShrink: 0, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                <div style={{ textAlign: "right" }}>
+                  <span style={{ fontWeight: 700, color: "var(--success)", fontSize: "0.95rem", display: "block" }}>
+                    + ৳ {tx.amount.toLocaleString()}
+                  </span>
+                  {tx.lateFee && tx.lateFee > 0 ? (
+                    <span style={{ fontSize: "0.7rem", fontWeight: 700, color: "#d97706", display: "block" }}>
+                      + জরিমানা ৳ {tx.lateFee.toLocaleString()} (মোট ৳ {(tx.amount + tx.lateFee).toLocaleString()})
+                    </span>
+                  ) : null}
+                </div>
 
                 {/* View Receipt */}
                 <Link

@@ -37,6 +37,7 @@ export default function PostPaymentForm({
     memberName?: string;
     memberMobile?: string;
     amount?: number;
+    lateFee?: number;
     receiptNo?: string;
   } | null>(null);
 
@@ -45,6 +46,8 @@ export default function PostPaymentForm({
   const [selectedUserId, setSelectedUserId] = useState<string>("");
   const [selectedMobile, setSelectedMobile] = useState<string>("");
   const [selectedName, setSelectedName] = useState<string>("");
+  const [depositAmount, setDepositAmount] = useState<string>("1000");
+  const [lateFeeAmount, setLateFeeAmount] = useState<string>("0");
   const [hidePaidMembers, setHidePaidMembers] = useState<boolean>(true);
   const [paidList, setPaidList] = useState<PaidRecord[]>(paidRecords);
 
@@ -122,6 +125,17 @@ export default function PostPaymentForm({
 
     const formData = new FormData(e.currentTarget);
     const amount = Number(formData.get("amount"));
+    const lateFee = Number(formData.get("lateFee")) || 0;
+
+    if (lateFee > 0 && (isNaN(amount) || amount < 1000)) {
+      setMessage({
+        type: "error",
+        text: "শুধু জরিমানা পোস্টিং দেওয়া যাবে না। অনুগ্রহ করে মাসিক চাঁদা (ন্যূনতম ৳১,০০০) এর সাথে জরিমানা একসাথে পোস্টিং দিন।",
+      });
+      setLoading(false);
+      return;
+    }
+
     const postedUserId = selectedUserId;
     const postedMonth = selectedMonth;
     const postedYear = selectedYear;
@@ -145,6 +159,7 @@ export default function PostPaymentForm({
         memberName: selectedName,
         memberMobile: selectedMobile,
         amount,
+        lateFee,
         receiptNo,
       });
 
@@ -155,6 +170,8 @@ export default function PostPaymentForm({
       ]);
 
       (e.target as HTMLFormElement).reset();
+      setDepositAmount("1000");
+      setLateFeeAmount("0");
       setSelectedUserId("");
       setSelectedMobile("");
       setSelectedName("");
@@ -176,6 +193,10 @@ export default function PostPaymentForm({
       day: "numeric",
     });
 
+    const lateFeePart = message.lateFee && message.lateFee > 0
+      ? `\n• জরিমানা: *৳ ${message.lateFee.toLocaleString()} টাকা*\n• সর্বমোট পরিশোধ: *৳ ${((message.amount || 0) + message.lateFee).toLocaleString()} টাকা*`
+      : "";
+
     const text =
 `আসসালামু আলাইকুম, *${message.memberName}* ভাই/আপু। 😊
 United Vision Club-এ আপনার পেমেন্ট সফলভাবে গৃহীত হয়েছে। ✅
@@ -183,7 +204,7 @@ United Vision Club-এ আপনার পেমেন্ট সফলভাব�
 *📋 রশিদের বিবরণ:*
 • রশিদ নং: *${message.receiptNo}*
 • পেমেন্টের ধরন: মাসিক চাঁদা
-• পরিমাণ: *৳ ${message.amount?.toLocaleString()} টাকা*
+• চাঁদার পরিমাণ: *৳ ${message.amount?.toLocaleString()} টাকা*${lateFeePart}
 • তারিখ: ${date}
 
 🔗 *আপনার মানি রিসিট দেখুন:*
@@ -325,19 +346,51 @@ ${receiptLink}
         {/* Amount */}
         <div className={styles.formGroup}>
           <label className={styles.label}>চাঁদার পরিমাণ (টাকা)</label>
-          <input type="number" name="amount" defaultValue="1000" className={styles.input} required min="1" />
+          <input
+            type="number"
+            name="amount"
+            value={depositAmount}
+            onChange={(e) => setDepositAmount(e.target.value)}
+            className={styles.input}
+            required
+            min="1"
+          />
         </div>
 
         {/* Late Fee */}
         <div className={styles.formGroup}>
           <label className={styles.label}>জরিমানা / Late Fee (যদি থাকে)</label>
-          <input type="number" name="lateFee" defaultValue="0" className={styles.input} min="0" />
+          <input
+            type="number"
+            name="lateFee"
+            value={lateFeeAmount}
+            onChange={(e) => setLateFeeAmount(e.target.value)}
+            className={styles.input}
+            min="0"
+          />
           <p style={{ fontSize: "0.75rem", color: "#6b7280", marginTop: "0.25rem" }}>১ মাস বিলম্ব হলে ৫০ টাকা জরিমানা (সকল সক্রিয় সদস্যের মাঝে মূলধন হিসেবে সমহারে বন্টিত হবে)</p>
         </div>
 
+        {Number(lateFeeAmount) > 0 && (
+          <div style={{
+            padding: "0.65rem 0.85rem",
+            borderRadius: "0.5rem",
+            backgroundColor: Number(depositAmount) < 1000 ? "#fef2f2" : "#fffbeb",
+            border: `1px solid ${Number(depositAmount) < 1000 ? "#fca5a5" : "#fde68a"}`,
+            color: Number(depositAmount) < 1000 ? "#b91c1c" : "#92400e",
+            fontSize: "0.82rem",
+            fontWeight: 700,
+            marginBottom: "1rem",
+          }}>
+            {Number(depositAmount) < 1000
+              ? "⚠️ শুধু জরিমানা পোস্টিং দেওয়া যাবে না! মাসিক চাঁদা (ন্যূনতম ৳১,০০০) এর সাথে জরিমানা একসাথে দিন।"
+              : `মোট আদায়: চাঁদা ৳${Number(depositAmount).toLocaleString()} + জরিমানা ৳${Number(lateFeeAmount).toLocaleString()} = ৳${(Number(depositAmount) + Number(lateFeeAmount)).toLocaleString()}`}
+          </div>
+        )}
+
         <button
           type="submit"
-          disabled={loading || (hidePaidMembers && unpaidCount === 0) || !selectedUserId}
+          disabled={loading || (hidePaidMembers && unpaidCount === 0) || !selectedUserId || (Number(lateFeeAmount) > 0 && Number(depositAmount) < 1000)}
           className={`btn btn-primary ${styles.submitBtn}`}
         >
           {loading ? "প্রসেসিং..." : "পেমেন্ট পোস্ট করুন"}
